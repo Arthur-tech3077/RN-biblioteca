@@ -1,0 +1,276 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Biblioteca Digital</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; }
+    .book-card { transition: all 0.3s; }
+    .book-card:hover { transform: translateY(-8px); box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1); }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 to-slate-800 text-white min-h-screen">
+
+  <div class="max-w-6xl mx-auto p-6">
+
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-8">
+      <h1 class="text-4xl font-bold flex items-center gap-3">
+        <i class="fas fa-book"></i> Biblioteca Digital
+      </h1>
+      <div id="userInfo" class="hidden items-center gap-3">
+        <span id="userEmail" class="text-slate-300"></span>
+        <button onclick="logout()" class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg text-sm">
+          Sair
+        </button>
+      </div>
+    </div>
+
+    <!-- Login / Registro -->
+    <div id="authScreen">
+      <div class="max-w-md mx-auto bg-slate-800 rounded-2xl p-8 shadow-2xl">
+        <h2 id="authTitle" class="text-3xl font-bold text-center mb-6">Entrar</h2>
+        
+        <div class="space-y-4">
+          <input id="email" type="email" placeholder="Email" 
+                 class="w-full px-4 py-3 bg-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+          
+          <input id="senha" type="password" placeholder="Senha" 
+                 class="w-full px-4 py-3 bg-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+
+          <button onclick="handleAuth()" id="authBtn"
+                  class="w-full bg-blue-600 hover:bg-blue-700 py-4 rounded-xl font-semibold text-lg">
+            Entrar
+          </button>
+
+          <p class="text-center text-slate-400">
+            Não tem conta? 
+            <span onclick="toggleAuthMode()" id="toggleLink" class="text-blue-400 cursor-pointer hover:underline">
+              Criar conta
+            </span>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Biblioteca (Main Screen) -->
+    <div id="mainScreen" class="hidden">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-semibold">Meus Livros</h2>
+        <button onclick="showModal()" 
+                class="bg-emerald-600 hover:bg-emerald-700 px-6 py-3 rounded-xl flex items-center gap-2 font-medium">
+          <i class="fas fa-plus"></i> Novo Livro
+        </button>
+      </div>
+
+      <div id="booksGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Livros serão inseridos aqui via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Livro -->
+  <div id="modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div class="bg-slate-800 rounded-2xl p-8 w-full max-w-md mx-4">
+      <h3 id="modalTitle" class="text-2xl font-bold mb-6">Novo Livro</h3>
+      
+      <input id="titulo" type="text" placeholder="Título" class="w-full mb-4 px-4 py-3 bg-slate-700 rounded-xl">
+      <input id="autor" type="text" placeholder="Autor" class="w-full mb-4 px-4 py-3 bg-slate-700 rounded-xl">
+      <input id="ano" type="number" placeholder="Ano" class="w-full mb-6 px-4 py-3 bg-slate-700 rounded-xl">
+
+      <div class="flex gap-3">
+        <button onclick="closeModal()" 
+                class="flex-1 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl">Cancelar</button>
+        <button onclick="saveBook()" 
+                class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 rounded-xl font-semibold">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Dados em memória (simula banco)
+    let currentUser = null;
+    let livros = JSON.parse(localStorage.getItem('livros')) || [];
+    let isLoginMode = true;
+    let editingId = null;
+
+    // ====================== AUTENTICAÇÃO ======================
+    function toggleAuthMode() {
+      isLoginMode = !isLoginMode;
+      document.getElementById('authTitle').textContent = isLoginMode ? 'Entrar' : 'Criar Conta';
+      document.getElementById('authBtn').textContent = isLoginMode ? 'Entrar' : 'Cadastrar';
+      document.getElementById('toggleLink').textContent = isLoginMode ? 'Criar conta' : 'Já tenho conta';
+    }
+
+    function handleAuth() {
+      const email = document.getElementById('email').value.trim();
+      const senha = document.getElementById('senha').value.trim();
+
+      if (!email || !senha) {
+        alert("Preencha email e senha!");
+        return;
+      }
+
+      let users = JSON.parse(localStorage.getItem('users')) || [];
+
+      if (isLoginMode) {
+        // Login
+        const user = users.find(u => u.email === email);
+        if (user && user.senha === senha) {  // Em produção usaria hash
+          currentUser = user;
+          loginSuccess();
+        } else {
+          alert("Email ou senha incorretos!");
+        }
+      } else {
+        // Registro
+        if (users.find(u => u.email === email)) {
+          alert("Este email já está cadastrado!");
+          return;
+        }
+        const newUser = { email, senha };
+        users.push(newUser);
+        localStorage.setItem('users', JSON.stringify(users));
+        currentUser = newUser;
+        loginSuccess();
+      }
+    }
+
+    function loginSuccess() {
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('mainScreen').classList.remove('hidden');
+      document.getElementById('userInfo').classList.remove('hidden');
+      document.getElementById('userEmail').textContent = currentUser.email;
+      renderBooks();
+    }
+
+    function logout() {
+      currentUser = null;
+      document.getElementById('authScreen').classList.remove('hidden');
+      document.getElementById('mainScreen').classList.add('hidden');
+      document.getElementById('userInfo').classList.add('hidden');
+    }
+
+    // ====================== CRUD LIVROS ======================
+    function renderBooks() {
+      const container = document.getElementById('booksGrid');
+      container.innerHTML = '';
+
+      if (livros.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-3 text-center py-20 text-slate-400">
+            <i class="fas fa-book text-6xl mb-4 opacity-30"></i>
+            <p class="text-xl">Nenhum livro cadastrado ainda.</p>
+          </div>`;
+        return;
+      }
+
+      livros.forEach(livro => {
+        const card = document.createElement('div');
+        card.className = "book-card bg-slate-800 rounded-2xl p-6";
+        card.innerHTML = `
+          <div class="flex justify-between items-start">
+            <div>
+              <h3 class="text-xl font-semibold">${livro.titulo}</h3>
+              <p class="text-slate-400 mt-1">${livro.autor}</p>
+              <p class="text-sm text-slate-500 mt-3">${livro.ano}</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="editBook('${livro.id}')" 
+                      class="text-blue-400 hover:text-blue-300 px-3 py-1">
+                <i class="fas fa-edit"></i>
+              </button>
+              <button onclick="deleteBook('${livro.id}')" 
+                      class="text-red-400 hover:text-red-300 px-3 py-1">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function showModal() {
+      editingId = null;
+      document.getElementById('modalTitle').textContent = 'Novo Livro';
+      document.getElementById('titulo').value = '';
+      document.getElementById('autor').value = '';
+      document.getElementById('ano').value = new Date().getFullYear();
+      document.getElementById('modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.add('hidden');
+    }
+
+    function saveBook() {
+      const titulo = document.getElementById('titulo').value.trim();
+      const autor = document.getElementById('autor').value.trim();
+      const ano = parseInt(document.getElementById('ano').value);
+
+      if (!titulo || !autor) {
+        alert("Título e autor são obrigatórios!");
+        return;
+      }
+
+      if (editingId) {
+        // Editar
+        const livro = livros.find(l => l.id === editingId);
+        if (livro) {
+          livro.titulo = titulo;
+          livro.autor = autor;
+          livro.ano = ano;
+        }
+      } else {
+        // Novo
+        livros.push({
+          id: Date.now().toString(),
+          titulo,
+          autor,
+          ano
+        });
+      }
+
+      localStorage.setItem('livros', JSON.stringify(livros));
+      closeModal();
+      renderBooks();
+    }
+
+    function editBook(id) {
+      const livro = livros.find(l => l.id === id);
+      if (!livro) return;
+
+      editingId = id;
+      document.getElementById('modalTitle').textContent = 'Editar Livro';
+      document.getElementById('titulo').value = livro.titulo;
+      document.getElementById('autor').value = livro.autor;
+      document.getElementById('ano').value = livro.ano;
+      document.getElementById('modal').classList.remove('hidden');
+    }
+
+    function deleteBook(id) {
+      if (confirm("Deseja realmente excluir este livro?")) {
+        livros = livros.filter(l => l.id !== id);
+        localStorage.setItem('livros', JSON.stringify(livros));
+        renderBooks();
+      }
+    }
+
+    // Fechar modal com ESC
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    // Inicialização
+    window.onload = () => {
+      // Se já estiver "logado" (simulação), carrega direto
+      // Mas como é demo, iniciamos na tela de login
+    };
+  </script>
+</body>
+</html>
